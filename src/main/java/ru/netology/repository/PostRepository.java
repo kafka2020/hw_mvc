@@ -4,7 +4,6 @@ import org.springframework.stereotype.Repository;
 import ru.netology.exception.NotFoundException;
 import ru.netology.model.Post;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -22,36 +21,43 @@ public class PostRepository {
   }
 
   public List<Post> all() {
-    return new ArrayList<>(map.values());
+    return map.values()
+            .stream()
+            .filter(post -> !post.isRemoved())
+            .toList();
   }
+
 
   public Optional<Post> getById(long id) {
     Post post = map.get(id);
-    return Optional.ofNullable(post);
+    if (post == null || post.isRemoved()) {
+      return Optional.empty();
+    }
+    return Optional.of(post);
   }
 
   public Post save(Post post) {
     if (post.getId() == 0) {
       long id = nextId.incrementAndGet();
       Post newPost = new Post(id, post.getContent());
+      newPost.setRemoved(false);
       map.put(id, newPost);
       return newPost;
     } else {
-      if (map.containsKey(post.getId())) {
-        long id = post.getId();
-        Post updated = new Post(id, post.getContent());
-        map.put(id, updated);
-        return updated;
-      } else {
+      Post existing = map.get(post.getId());
+      if (existing == null || existing.isRemoved()) {
         throw new NotFoundException();
       }
+      existing.setContent(post.getContent());
+      return existing;
     }
   }
 
   public void removeById(long id) {
-    Post removed = map.remove(id);
-    if (removed == null) {
+    Post post = map.get(id);
+    if (post == null || post.isRemoved()) {
       throw new NotFoundException();
     }
+    post.setRemoved(true);
   }
 }
